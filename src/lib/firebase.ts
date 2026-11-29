@@ -1,13 +1,26 @@
-import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
+import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
   signOut,
-  Auth,
-  UserCredential,
+  type Auth,
+  type UserCredential,
 } from 'firebase/auth';
-import { getAnalytics, isSupported, Analytics } from 'firebase/analytics';
+import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
+import {
+  getDatabase,
+  ref,
+  set,
+  get,
+  onValue,
+  push,
+  update,
+  remove,
+  child,
+  off,
+  type Database as FirebaseDatabase,
+} from 'firebase/database';
 
 const getClientKey = (): string => {
   if (process.env.NEXT_PUBLIC_FIREBASE_API_KEY) return process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
@@ -25,6 +38,9 @@ const getClientKey = (): string => {
 export const firebaseConfig = {
   apiKey: getClientKey(),
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || 'vpark-2cc07.firebaseapp.com',
+  databaseURL:
+    process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL ||
+    'https://vpark-2cc07-default-rtdb.asia-southeast1.firebasedatabase.app',
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'vpark-2cc07',
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || 'vpark-2cc07.firebasestorage.app',
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '149400336416',
@@ -36,6 +52,7 @@ export const firebaseConfig = {
 let app: FirebaseApp | undefined;
 let auth: Auth | undefined;
 let analytics: Analytics | undefined;
+let realtimeDb: FirebaseDatabase | undefined;
 
 if (typeof window !== 'undefined') {
   try {
@@ -44,6 +61,11 @@ if (typeof window !== 'undefined') {
       firebaseConfig.apiKey = key;
       app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
       auth = getAuth(app);
+      try {
+        realtimeDb = getDatabase(app);
+      } catch (dbErr) {
+        console.warn('[Firebase] Realtime Database init warning:', dbErr);
+      }
       isSupported()
         .then((supported) => {
           if (supported && app) {
@@ -57,7 +79,19 @@ if (typeof window !== 'undefined') {
   }
 }
 
-export { app, auth, analytics };
+export function getRealtimeDb(): FirebaseDatabase {
+  if (!realtimeDb && typeof window !== 'undefined') {
+    const key = firebaseConfig.apiKey || getClientKey();
+    if (key) {
+      firebaseConfig.apiKey = key;
+      app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+      realtimeDb = getDatabase(app);
+    }
+  }
+  return realtimeDb as FirebaseDatabase;
+}
+
+export { app, auth, analytics, realtimeDb, ref, set, get, onValue, push, update, remove, child, off };
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });

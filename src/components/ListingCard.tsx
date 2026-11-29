@@ -3,6 +3,7 @@
 import React from 'react';
 import { SearchResultItem } from '@/types';
 import { useI18n } from '@/components/i18n/LanguageProvider';
+import { useRealtimeValue } from '@/components/hooks/useRealtimeValue';
 import { MapPin, Star, ShieldCheck, AlertTriangle, Lock, Zap, Umbrella, Sun, ImageOff, ArrowRight } from 'lucide-react';
 
 interface ListingCardProps {
@@ -27,6 +28,10 @@ const CATEGORY_BADGE: Record<string, string> = {
 export function ListingCard({ item, isSelected, onSelect, onBook }: ListingCardProps) {
   const { t, tn, inr, date } = useI18n();
   const { listing, distanceKm, availableCapacity } = item;
+
+  // Live real-time availability from Firebase Realtime Database
+  const { data: liveCapacity } = useRealtimeValue<number>(`availability/${listing.id}`);
+  const effectiveCapacity = typeof liveCapacity === 'number' ? liveCapacity : availableCapacity;
 
   const isFree = listing.pricing.hourlyRate === 0;
   const photo = listing.photos[0];
@@ -142,8 +147,13 @@ export function ListingCard({ item, isSelected, onSelect, onBook }: ListingCardP
           <div className="mt-auto flex items-center justify-between gap-3 border-t border-hairline pt-3 sm:mt-4">
             {isPublic ? (
               <span className="vp-badge">{t('listing.publicNotBookable')}</span>
-            ) : availableCapacity > 0 ? (
-              <span className="vp-badge vp-badge-success">{tn('listing.bays', availableCapacity)}</span>
+            ) : effectiveCapacity > 0 ? (
+              <span className="vp-badge vp-badge-success flex items-center gap-1.5">
+                {typeof liveCapacity === 'number' && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse inline-block" title="Live synced via Firebase" />
+                )}
+                {tn('listing.bays', effectiveCapacity)}
+              </span>
             ) : (
               <span className="vp-badge vp-badge-warning">{t('listing.full')}</span>
             )}

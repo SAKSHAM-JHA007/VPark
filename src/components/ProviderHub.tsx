@@ -22,6 +22,7 @@ import {
   PROVIDER_SITUATION_EVIDENCE,
 } from '@/lib/constants';
 import { ListingLocationPicker } from '@/components/maps/ListingLocationPicker';
+import { getRealtimeDb, ref as rtdbRef, set as rtdbSet } from '@/lib/firebase';
 import {
   Building2,
   PlusCircle,
@@ -521,6 +522,13 @@ export function ProviderHub({
       if (!res.ok || !data.success) {
         setFormError(data.error || t('wizard.errSave'));
       } else {
+        // Broadcast initial availability to Firebase Realtime Database
+        if (data?.listing?.id) {
+          try {
+            const rtdb = getRealtimeDb();
+            if (rtdb) rtdbSet(rtdbRef(rtdb, `availability/${data.listing.id}`), cap).catch(() => {});
+          } catch {}
+        }
         setStatusMessage(data.message);
         setShowAddWizard(false);
         setEditingListingId(null);
