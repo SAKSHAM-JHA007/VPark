@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Car, Home, Info, Lock, ShieldCheck, Wallet, FlaskConical, FileDown } from 'lucide-react';
+import { ArrowRight, Car, Home, Info, Lock, ShieldCheck, FileDown } from 'lucide-react';
 import { useI18n } from '@/components/i18n/LanguageProvider';
 import type { TranslationKey } from '@/lib/i18n';
 
@@ -205,35 +205,6 @@ export function HowItWorks({
             </div>
           </div>
         </article>
-      </div>
-
-      {/* Pilot status: every current limitation in one place */}
-      <div className="mt-5 vp-card p-5 sm:p-6" role="note" aria-labelledby={`${id}-pilot`}>
-        <h3 id={`${id}-pilot`} className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <span className="vp-badge vp-badge-warning">{t('common.testMode')}</span>
-          {t('how.pilotTitle')}
-        </h3>
-        <ul className="mt-4 grid gap-4 text-sm leading-relaxed text-ink-2 md:grid-cols-3">
-          <li className="flex gap-3">
-            <FlaskConical className="mt-0.5 h-4 w-4 flex-shrink-0 text-[var(--info-ink)]" aria-hidden="true" />
-            <span>{t('how.pilotTestMode')}</span>
-          </li>
-          <li className="flex gap-3">
-            <Wallet className="mt-0.5 h-4 w-4 flex-shrink-0 text-[var(--info-ink)]" aria-hidden="true" />
-            <span>{t('how.pilotPayouts')}</span>
-          </li>
-          {!LISTING_SUBMISSION_AVAILABLE && (
-            <li className="flex gap-3">
-              <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-[var(--warning-ink)]" aria-hidden="true" />
-              <span>
-                {t('how.pilotListings')}{' '}
-                <Link href="/contact" className="vp-link whitespace-nowrap">
-                  {t('how.pilotContact')}
-                </Link>
-              </span>
-            </li>
-          )}
-        </ul>
       </div>
 
       {/* Trust and privacy */}
