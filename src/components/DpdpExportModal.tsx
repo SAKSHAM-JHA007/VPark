@@ -4,6 +4,8 @@ import React, { useId, useState } from 'react';
 import { ModalBackdrop, ModalPanel } from '@/components/motion/AnimatedModal';
 import { useDialog } from '@/components/motion/useDialog';
 import { useI18n } from '@/components/i18n/LanguageProvider';
+import { clearAllRememberedAuth } from '@/lib/rememberedAuth';
+import { signOutFirebase } from '@/lib/firebase';
 import { X, Download, Trash2, CheckCircle2, Lock, Loader2 } from 'lucide-react';
 
 interface DpdpExportModalProps {
@@ -35,6 +37,8 @@ export function DpdpExportModal({ onClose, onDeleted }: DpdpExportModalProps) {
       if (!res.ok || !data.success) {
         setError(data.error || t('dpdp.failed'));
       } else {
+        clearAllRememberedAuth();
+        await signOutFirebase();
         setDeletedSuccess(true);
         if (onDeleted) setTimeout(onDeleted, 1200);
       }

@@ -206,12 +206,12 @@ export function ListingLocationPicker({
   }, [onChange]);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       {/* Location Control Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-1.5 font-bold text-slate-700 dark:text-ink-2">
-          <MapPin className="w-3.5 h-3.5 text-[#0A5CFF]" />
-          <span>Pinpoint Space Entrance (Drag or Click)</span>
+        <div className="flex items-center gap-1.5 font-semibold text-ink">
+          <MapPin className="h-3.5 w-3.5 text-[var(--transit-accent)]" aria-hidden="true" />
+          <span>Pin space entrance (click map or drag pin)</span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -219,28 +219,28 @@ export function ListingLocationPicker({
             type="button"
             onClick={handleLocateMe}
             disabled={locating}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-[#0A5CFF] dark:text-blue-400 font-bold hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors border border-blue-200 dark:border-blue-900/60 disabled:opacity-50"
+            className="vp-btn vp-btn-secondary vp-btn-sm"
             title="Use current GPS location"
           >
-            <Locate className={`w-3 h-3 ${locating ? 'animate-spin' : ''}`} />
-            <span>{locating ? 'Locating...' : 'Locate Me'}</span>
+            <Locate className={`h-3.5 w-3.5 ${locating ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>{locating ? 'Locating…' : 'Use current location'}</span>
           </button>
 
-          <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-surface-alt border border-slate-200 dark:border-hairline text-slate-700 dark:text-ink-2 font-bold">
+          <span className="vp-badge font-mono tabular-nums">
             {latitude.toFixed(4)}, {longitude.toFixed(4)}
           </span>
         </div>
       </div>
 
       {geoMessage && (
-        <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+        <p className="text-xs font-medium text-[var(--warning-ink)]">
           {geoMessage}
         </p>
       )}
 
       {/* Map View */}
       <div
-        className={`relative w-full overflow-hidden rounded-xl border border-slate-300 dark:border-hairline-strong bg-surface-alt ${className}`}
+        className={`relative w-full overflow-hidden rounded-card border border-hairline bg-surface-alt ${className}`}
       >
         {status === 'fallback' ? (
           <div className="relative h-full w-full">
@@ -255,17 +255,16 @@ export function ListingLocationPicker({
               referrerPolicy="no-referrer-when-downgrade"
               className="h-full w-full"
             />
-            {/* Fallback Overlay for Coordinates & Open in Google Maps */}
-            <div className="absolute bottom-2 right-2 flex items-center gap-1.5 bg-black/75 backdrop-blur-md px-2.5 py-1 rounded-lg text-white text-[11px] font-mono">
-              <span>{latitude.toFixed(5)}, {longitude.toFixed(5)}</span>
+            <div className="absolute bottom-2 right-2 flex items-center gap-1.5 rounded-control border border-hairline bg-surface px-2.5 py-1 text-xs font-mono text-ink shadow-sm">
+              <span className="tabular-nums">{latitude.toFixed(5)}, {longitude.toFixed(5)}</span>
               <a
                 href={`https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-blue-300 flex items-center gap-0.5 ml-1"
+                className="ml-1 flex items-center gap-0.5 text-[var(--transit-accent)] hover:underline"
                 title="Open in Google Maps"
               >
-                <ExternalLink className="w-3 h-3" />
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
               </a>
             </div>
           </div>
@@ -279,28 +278,23 @@ export function ListingLocationPicker({
             />
             {status === 'loading' && (
               <div
-                className="vp-skeleton absolute inset-0 flex items-center justify-center bg-slate-100 dark:bg-surface-alt/80 backdrop-blur-sm"
+                className="vp-skeleton absolute inset-0 flex items-center justify-center bg-surface-alt"
                 role="status"
                 aria-label="Loading map"
               >
-                <span className="text-xs font-semibold text-slate-500">Loading Google Maps...</span>
+                <span className="text-xs font-medium text-ink-3">Loading Google Maps…</span>
               </div>
             )}
-            {/* Floating Guide Badge */}
-            <div className="absolute top-2 left-2 pointer-events-none px-2 py-1 rounded-md bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm border border-slate-200 dark:border-hairline shadow-sm text-[10px] font-semibold text-slate-700 dark:text-ink-2 flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#0A5CFF] animate-pulse" />
-              Click map or drag pin to bay entrance
-            </div>
           </>
         )}
       </div>
 
-      {/* Manual Fine-Tuning Coordinates Accordion / Helper */}
-      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-ink-3">
-        <span>Drivers will be routed directly to this exact pin coordinate.</span>
+      {/* Coordinate fine-tuning */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-3">
+        <span>Drivers will be routed to this exact pin coordinate.</span>
         <div className="flex items-center gap-2">
-          <label className="flex items-center gap-1">
-            <span>Lat:</span>
+          <label className="flex items-center gap-1.5">
+            <span>Lat</span>
             <input
               type="number"
               step="0.0001"
@@ -309,11 +303,11 @@ export function ListingLocationPicker({
                 const val = parseFloat(e.target.value);
                 if (!isNaN(val)) onChange(val, longitude);
               }}
-              className="w-20 px-1 py-0.5 text-[11px] font-mono bg-slate-50 dark:bg-surface border border-slate-200 dark:border-hairline rounded text-slate-800 dark:text-ink"
+              className="w-24 rounded-control border border-hairline bg-surface px-2 py-1 text-xs font-mono tabular-nums text-ink"
             />
           </label>
-          <label className="flex items-center gap-1">
-            <span>Lng:</span>
+          <label className="flex items-center gap-1.5">
+            <span>Lng</span>
             <input
               type="number"
               step="0.0001"
@@ -322,7 +316,7 @@ export function ListingLocationPicker({
                 const val = parseFloat(e.target.value);
                 if (!isNaN(val)) onChange(latitude, val);
               }}
-              className="w-20 px-1 py-0.5 text-[11px] font-mono bg-slate-50 dark:bg-surface border border-slate-200 dark:border-hairline rounded text-slate-800 dark:text-ink"
+              className="w-24 rounded-control border border-hairline bg-surface px-2 py-1 text-xs font-mono tabular-nums text-ink"
             />
           </label>
         </div>

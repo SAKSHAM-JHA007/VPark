@@ -1,9 +1,24 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useId } from 'react';
+import React, { useState, useEffect, useRef, useId, useCallback } from 'react';
 import { ProviderType, User, VehicleType } from '@/types';
 import { APP_CONFIG } from '@/lib/constants';
-import { signInWithGooglePopup } from '@/lib/firebase';
+import {
+  consumeGoogleRedirectResult,
+  getCurrentFirebaseUser,
+  signInWithGooglePopup,
+  signOutFirebase,
+} from '@/lib/firebase';
+import {
+  forgetRememberedAccount,
+  getRememberedAuth,
+  setRememberPreference,
+  type RememberedAccountSummary,
+} from '@/lib/rememberedAuth';
+import {
+  exchangeFirebaseUserForSession,
+  syncOnboardingToMemory,
+} from '@/lib/clientAuthSync';
 import { validatePlateNumber, normalizeIndianPhone } from '@/lib/validation';
 import { ModalBackdrop, ModalPanel } from '@/components/motion/AnimatedModal';
 import { useDialog } from '@/components/motion/useDialog';
@@ -43,8 +58,8 @@ export function AuthPanel({
   const [providerType, setProviderType] = useState<ProviderType>('OWNER');
   const [acceptTerms, setAcceptTerms] = useState<boolean>(true);
   const [rememberId, setRememberId] = useState<boolean>(true);
-  const [rememberedEmail, setRememberedEmail] = useState<string | null>(null);
-  const [rememberedName, setRememberedName] = useState<string | null>(null);
+  const [rememberedAccount, setRememberedAccount] = useState<RememberedAccountSummary | null>(null);
+  const [firebaseUid, setFirebaseUid] = useState<string | undefined>(undefined);
 
   const [loading, setLoading] = useState<boolean>(false);
   const [googleSigningIn, setGoogleSigningIn] = useState<boolean>(false);
@@ -54,27 +69,91 @@ export function AuthPanel({
   const [error, setError] = useState<string | null>(null);
   const [errorField, setErrorField] = useState<'phone' | 'plate' | null>(null);
 
+  const rememberedEmail = rememberedAccount?.email || null;
+  const rememberedName = rememberedAccount?.name || null;
+
   useEffect(() => {
     setIntent(initialIntent);
   }, [initialIntent]);
 
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const savedEmail = localStorage.getItem('vpark_remembered_email');
-        const savedName = localStorage.getItem('vpark_remembered_name');
-        if (savedEmail) {
-          setRememberedEmail(savedEmail);
-          setEmail(savedEmail);
-          if (savedName) setRememberedName(savedName);
-        }
-      } catch {
-        // LocalStorage disabled or not accessible
-      }
-    }
+  const applyRememberedToForm = useCallback((account: RememberedAccountSummary | null) => {
+    if (!account) return;
+    if (account.email) setEmail((prev) => prev || account.email);
+    if (account.name) setFullName((prev) => prev || account.name || '');
+    if (account.phone) setPhone((prev) => prev || account.phone || '');
+    if (account.plateNumber) setPlateNumber((prev) => prev || account.plateNumber || '');
+    if (account.vehicleType) setVehicleType(account.vehicleType);
+    if (account.providerType) setProviderType(account.providerType);
+    if (account.uid) setFirebaseUid(account.uid);
   }, []);
 
-  const handleGoogleSignIn = async () => {
+  const finishFirebaseSignIn = useCallback(
+    async (fbUser: NonNullable<ReturnType<typeof getCurrentFirebaseUser>>) => {
+      setFirebaseUid(fbUser.uid);
+      const result = await exchangeFirebaseUserForSession(fbUser, {
+        intent,
+        rememberMe: rememberId,
+        acceptTerms,
+      });
+
+      if (!result.success || !result.user) {
+        setError(result.error || t('auth.errGoogle'));
+        return;
+      }
+
+      if (result.rememberedProfile) {
+        setRememberedAccount(result.rememberedProfile);
+        applyRememberedToForm(result.rememberedProfile);
+      }
+
+      const user: User = result.user;
+      if (!result.needsOnboarding) {
+        onAuthenticated(user);
+      } else {
+        const mem = result.rememberedProfile;
+        setFullName(user.name || fbUser.displayName || mem?.name || '');
+        setEmail(user.email || fbUser.email || mem?.email || '');
+        if (user.phone || mem?.phone) setPhone(user.phone || mem?.phone || '');
+        if (user.vehicles?.[0]?.plateNumber || mem?.plateNumber) {
+          setPlateNumber(user.vehicles?.[0]?.plateNumber || mem?.plateNumber || '');
+        }
+        if (user.vehicles?.[0]?.type || mem?.vehicleType) {
+          setVehicleType(user.vehicles?.[0]?.type || mem?.vehicleType || 'SEDAN');
+        }
+        if (user.providerType || mem?.providerType) {
+          setProviderType(user.providerType || mem?.providerType || 'OWNER');
+        }
+        setStep('onboarding');
+      }
+    },
+    [acceptTerms, applyRememberedToForm, intent, onAuthenticated, rememberId, t]
+  );
+
+  useEffect(() => {
+    const saved = getRememberedAuth();
+    setRememberId(saved.rememberMe);
+    setAcceptTerms(saved.acceptTerms);
+    setRememberedAccount(saved.activeAccount);
+    applyRememberedToForm(saved.activeAccount);
+
+    // Complete redirect-based sign-in if popup was blocked
+    let cancelled = false;
+    consumeGoogleRedirectResult().then(async (cred) => {
+      if (cancelled || !cred?.user) return;
+      setGoogleSigningIn(true);
+      try {
+        await finishFirebaseSignIn(cred.user);
+      } finally {
+        if (!cancelled) setGoogleSigningIn(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleGoogleSignIn = async (preferredEmail?: string) => {
     setError(null);
     setErrorField(null);
     if (!acceptTerms) {
@@ -82,55 +161,41 @@ export function AuthPanel({
       return;
     }
 
+    const hintEmail = (typeof preferredEmail === 'string' ? preferredEmail : rememberedEmail) || undefined;
     setGoogleSigningIn(true);
     try {
-      const cred = await signInWithGooglePopup();
-      const fbUser = cred.user;
-
-      if (rememberId && fbUser.email) {
+      // Fast path: if Firebase Auth already holds an active session for the remembered account,
+      // reuse it seamlessly without forcing another popup.
+      const existingFbUser = getCurrentFirebaseUser();
+      if (
+        existingFbUser &&
+        hintEmail &&
+        existingFbUser.email?.toLowerCase() === hintEmail.toLowerCase()
+      ) {
         try {
-          localStorage.setItem('vpark_remembered_email', fbUser.email);
-          if (fbUser.displayName) localStorage.setItem('vpark_remembered_name', fbUser.displayName);
+          await finishFirebaseSignIn(existingFbUser);
+          return;
         } catch {
-          // Ignore storage quota
+          // Fall through to interactive Google sign-in
         }
       }
 
-      // The server derives identity and establishes the session.
-      const idToken = await fbUser.getIdToken(true);
-      const res = await fetch('/api/auth/google', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          idToken,
-          uid: fbUser.uid,
-          email: fbUser.email,
-          name: fbUser.displayName,
-          photoUrl: fbUser.photoURL,
-          intent,
-        }),
+      const cred = await signInWithGooglePopup({
+        loginHint: hintEmail,
+        forceAccountSelect: !hintEmail,
       });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setError(data.error || t('auth.errGoogle'));
+      await finishFirebaseSignIn(cred.user);
+    } catch (err: any) {
+      if (err?.code === 'auth/redirect-initiated' || err?.code === 'auth/cancelled-popup-request') {
         return;
       }
-
-      const user: User = data.user;
-      if (user.roles.includes('ADMIN') || (user.phone && user.vehicles.length > 0)) {
-        onAuthenticated(user);
-      } else {
-        setFullName(user.name || fbUser.displayName || '');
-        setEmail(user.email || fbUser.email || '');
-        setStep('onboarding');
-      }
-    } catch (err: any) {
       console.error('Google sign-in error:', err);
       if (err?.code === 'auth/popup-closed-by-user') {
         setError(t('auth.errPopupClosed'));
       } else if (err?.code === 'auth/unauthorized-domain' || (err?.message && err.message.includes('auth/unauthorized-domain'))) {
         setError(t('auth.errDomain'));
+      } else if (err?.code === 'auth/network-request-failed') {
+        setError('Network error while connecting to Google. Check your internet connection and try again.');
       } else {
         setError(t('auth.errGoogleGeneric'));
       }
@@ -139,15 +204,18 @@ export function AuthPanel({
     }
   };
 
-  const handleForgetSavedId = () => {
-    try {
-      localStorage.removeItem('vpark_remembered_email');
-      localStorage.removeItem('vpark_remembered_name');
-      localStorage.removeItem('vpark_remembered_id');
-      setRememberedEmail(null);
-      setRememberedName(null);
+  const handleForgetSavedId = async (emailToForget?: string) => {
+    const next = forgetRememberedAccount(emailToForget);
+    setRememberedAccount(next.activeAccount);
+    if (!next.activeAccount) {
       setEmail('');
-    } catch {}
+      setPhone('');
+      setPlateNumber('');
+    }
+    const currentFb = getCurrentFirebaseUser();
+    if (!emailToForget || (currentFb?.email && currentFb.email.toLowerCase() === emailToForget.toLowerCase())) {
+      await signOutFirebase();
+    }
   };
 
   const handleCompleteOnboarding = async (e: React.FormEvent) => {
@@ -214,6 +282,17 @@ export function AuthPanel({
         }
       }
 
+      syncOnboardingToMemory({
+        user: finalUser,
+        uid: firebaseUid,
+        intent,
+        phone: phone.trim() || undefined,
+        providerType: intent === 'provider' ? providerType : undefined,
+        plateNumber: plateNumber.trim() ? plateNumber.trim().toUpperCase() : undefined,
+        vehicleType: plateNumber.trim() ? vehicleType : undefined,
+        rememberMe: rememberId,
+      });
+
       onAuthenticated(finalUser);
     } catch {
       setError(t('auth.errProfile'));
@@ -270,9 +349,18 @@ export function AuthPanel({
           {rememberedEmail && (
             <div className="vp-panel flex items-center justify-between gap-3 p-3">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="vp-icon-tile h-8 w-8 rounded-full" aria-hidden="true">
-                  <UserCheck className="h-4 w-4" />
-                </span>
+                {rememberedAccount?.photoUrl ? (
+                  <img
+                    src={rememberedAccount.photoUrl}
+                    alt={rememberedName || rememberedEmail}
+                    className="h-8 w-8 rounded-full object-cover border border-hairline"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <span className="vp-icon-tile h-8 w-8 rounded-full" aria-hidden="true">
+                    <UserCheck className="h-4 w-4" />
+                  </span>
+                )}
                 <div className="min-w-0">
                   <span className="block text-xs text-ink-3">{t('auth.remembered')}</span>
                   <span className="block truncate text-sm font-semibold text-ink">
@@ -282,7 +370,7 @@ export function AuthPanel({
               </div>
               <button
                 type="button"
-                onClick={handleForgetSavedId}
+                onClick={() => handleForgetSavedId()}
                 className="vp-btn vp-btn-ghost vp-btn-sm flex-shrink-0"
                 title={t('auth.switchHint')}
               >
@@ -293,7 +381,7 @@ export function AuthPanel({
 
           <button
             type="button"
-            onClick={handleGoogleSignIn}
+            onClick={() => handleGoogleSignIn()}
             disabled={googleSigningIn || loading}
             className="vp-btn vp-btn-secondary vp-btn-lg w-full rounded-control"
           >
@@ -318,11 +406,34 @@ export function AuthPanel({
 
           <div className="space-y-2 pt-1">
             <label className="flex cursor-pointer items-center gap-2.5 rounded-control px-1 py-1 text-sm text-ink">
-              <input type="checkbox" checked={rememberId} onChange={(e) => setRememberId(e.target.checked)} className="vp-check" />
+              <input
+                type="checkbox"
+                checked={rememberId}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setRememberId(checked);
+                  const next = setRememberPreference(checked);
+                  if (!checked) {
+                    setRememberedAccount(null);
+                  } else {
+                    setRememberedAccount(next.activeAccount);
+                  }
+                }}
+                className="vp-check"
+              />
               <span>{t('auth.remember')}</span>
             </label>
             <label className="flex cursor-pointer items-start gap-2.5 rounded-control px-1 py-1 text-sm text-ink-2">
-              <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} className="vp-check mt-0.5" />
+              <input
+                type="checkbox"
+                checked={acceptTerms}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setAcceptTerms(checked);
+                  setRememberPreference(rememberId, checked);
+                }}
+                className="vp-check mt-0.5"
+              />
               <span className="leading-relaxed">{t('auth.terms')}</span>
             </label>
           </div>

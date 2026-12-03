@@ -39,6 +39,12 @@ import { bookingStatusInfo, badgeClass } from '@/components/ui/status';
 import { UserRole, SearchResultItem, Booking, User } from '@/types';
 import { YELAHANKA_ANCHORS } from '@/lib/constants';
 import { signOutFirebase } from '@/lib/firebase';
+import { attemptSilentFirebaseRestore } from '@/lib/clientAuthSync';
+import {
+  markExplicitSignOut,
+  saveRememberedUserRecord,
+  updateRememberedProfile,
+} from '@/lib/rememberedAuth';
 import {
   MapPin,
   Calendar,
@@ -147,12 +153,25 @@ export function VParkApp({ initialTab = 'search', initialIntent = 'driver' }: VP
     try {
       const [userRes, bookingsRes] = await Promise.all([fetch('/api/auth/me'), fetch('/api/bookings')]);
       const userData = await userRes.json();
-      const bookingsData = await bookingsRes.json();
+      let bookingsData = await bookingsRes.json();
 
-      if (userData.success) {
+      if (userData.success && userData.user) {
         setCurrentUser(userData.user);
+        saveRememberedUserRecord(userData.user);
         if (userData.user?.activeRole) {
           setCurrentRole(userData.user.activeRole);
+        }
+      } else {
+        const restored = await attemptSilentFirebaseRestore(initialIntent);
+        if (restored) {
+          setCurrentUser(restored);
+          if (restored.activeRole) {
+            setCurrentRole(restored.activeRole);
+          }
+          try {
+            const refreshedBookings = await fetch('/api/bookings');
+            bookingsData = await refreshedBookings.json();
+          } catch {}
         }
       }
       if (bookingsData.success) {
@@ -239,6 +258,9 @@ export function VParkApp({ initialTab = 'search', initialIntent = 'driver' }: VP
     if (res.ok && data.success) {
       setCurrentRole(role);
       setCurrentUser(data.user);
+      if (role === 'DRIVER' || role === 'PROVIDER') {
+        updateRememberedProfile({ intent: role === 'PROVIDER' ? 'provider' : 'driver' });
+      }
       fetchInitialData();
     }
   };
@@ -257,11 +279,13 @@ export function VParkApp({ initialTab = 'search', initialIntent = 'driver' }: VP
     if (res.ok && data.success) {
       setCurrentUser(data.user);
       setCurrentRole(role);
+      updateRememberedProfile({ intent: role === 'PROVIDER' ? 'provider' : 'driver' });
       fetchInitialData();
     }
   };
 
   const handleLogout = async () => {
+    markExplicitSignOut();
     await fetch('/api/auth/logout', { method: 'POST' });
     await signOutFirebase();
     setCurrentUser(null);

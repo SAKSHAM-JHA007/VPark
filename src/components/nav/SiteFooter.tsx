@@ -77,11 +77,6 @@ export function SiteFooter({ onOpenDataRights }: SiteFooterProps) {
                 {t('footer.signIn')}
               </Link>
             </li>
-            <li>
-              <Link href="/realtime-test" className={linkClass}>
-                Realtime Testbench
-              </Link>
-            </li>
           </ul>
         </nav>
       </div>

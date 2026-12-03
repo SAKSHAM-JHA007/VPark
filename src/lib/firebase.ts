@@ -3,9 +3,17 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  onAuthStateChanged,
   type Auth,
+  type User as FirebaseUser,
   type UserCredential,
+  type Unsubscribe,
 } from 'firebase/auth';
 import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
 import {
@@ -53,14 +61,19 @@ let app: FirebaseApp | undefined;
 let auth: Auth | undefined;
 let analytics: Analytics | undefined;
 let realtimeDb: FirebaseDatabase | undefined;
+let persistencePromise: Promise<void> | null = null;
 
-if (typeof window !== 'undefined') {
-  try {
+function ensureClientAuth(): Auth | undefined {
+  if (typeof window === 'undefined') return undefined;
+  if (!auth) {
     const key = firebaseConfig.apiKey || getClientKey();
     if (key) {
       firebaseConfig.apiKey = key;
       app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
       auth = getAuth(app);
+      persistencePromise = setPersistence(auth, browserLocalPersistence).catch(() =>
+        setPersistence(auth!, browserSessionPersistence).catch(() => {})
+      );
       try {
         realtimeDb = getDatabase(app);
       } catch (dbErr) {
@@ -74,6 +87,13 @@ if (typeof window !== 'undefined') {
         })
         .catch(() => {});
     }
+  }
+  return auth;
+}
+
+if (typeof window !== 'undefined') {
+  try {
+    ensureClientAuth();
   } catch (err) {
     console.warn('[Firebase] Client initialization warning:', err);
   }
@@ -81,10 +101,8 @@ if (typeof window !== 'undefined') {
 
 export function getRealtimeDb(): FirebaseDatabase {
   if (!realtimeDb && typeof window !== 'undefined') {
-    const key = firebaseConfig.apiKey || getClientKey();
-    if (key) {
-      firebaseConfig.apiKey = key;
-      app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+    ensureClientAuth();
+    if (!realtimeDb && app) {
       realtimeDb = getDatabase(app);
     }
   }
@@ -96,29 +114,99 @@ export { app, auth, analytics, realtimeDb, ref, set, get, onValue, push, update,
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-export async function signInWithGooglePopup(): Promise<UserCredential> {
-  if (!auth && typeof window !== 'undefined') {
-    const key = firebaseConfig.apiKey || getClientKey();
-    if (key) {
-      firebaseConfig.apiKey = key;
-      app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-      auth = getAuth(app);
-    }
-  }
+export interface GoogleSignInOptions {
+  loginHint?: string;
+  forceAccountSelect?: boolean;
+}
 
-  if (!auth) {
+function buildGoogleProvider(options?: GoogleSignInOptions): GoogleAuthProvider {
+  const provider = new GoogleAuthProvider();
+  const params: Record<string, string> = {};
+  if (options?.loginHint && !options?.forceAccountSelect) {
+    params.login_hint = options.loginHint;
+  } else {
+    params.prompt = 'select_account';
+  }
+  provider.setCustomParameters(params);
+  return provider;
+}
+
+export async function signInWithGooglePopup(options?: GoogleSignInOptions): Promise<UserCredential> {
+  const clientAuth = ensureClientAuth();
+  if (!clientAuth) {
     throw new Error(
       'Firebase Authentication is not initialized. Please verify NEXT_PUBLIC_FIREBASE_API_KEY is configured.'
     );
   }
+  if (persistencePromise) {
+    await persistencePromise.catch(() => {});
+  }
 
-  return signInWithPopup(auth, googleProvider);
+  const provider = buildGoogleProvider(options);
+  try {
+    return await signInWithPopup(clientAuth, provider);
+  } catch (err: any) {
+    if (err?.code === 'auth/popup-blocked') {
+      await signInWithRedirect(clientAuth, provider);
+      const redirectErr = new Error('Redirecting to Google sign-in...');
+      (redirectErr as any).code = 'auth/redirect-initiated';
+      throw redirectErr;
+    }
+    throw err;
+  }
+}
+
+export async function consumeGoogleRedirectResult(): Promise<UserCredential | null> {
+  const clientAuth = ensureClientAuth();
+  if (!clientAuth) return null;
+  if (persistencePromise) {
+    await persistencePromise.catch(() => {});
+  }
+  try {
+    return await getRedirectResult(clientAuth);
+  } catch {
+    return null;
+  }
+}
+
+export function getCurrentFirebaseUser(): FirebaseUser | null {
+  return ensureClientAuth()?.currentUser ?? null;
+}
+
+export function subscribeAuthState(callback: (user: FirebaseUser | null) => void): Unsubscribe {
+  const clientAuth = ensureClientAuth();
+  if (!clientAuth) {
+    callback(null);
+    return () => {};
+  }
+  return onAuthStateChanged(clientAuth, callback);
+}
+
+/** Resolve once Firebase Auth finishes restoring any persisted local session. */
+export function waitForFirebaseAuthUser(timeoutMs = 1500): Promise<FirebaseUser | null> {
+  const clientAuth = ensureClientAuth();
+  if (!clientAuth) return Promise.resolve(null);
+  if (clientAuth.currentUser) return Promise.resolve(clientAuth.currentUser);
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (user: FirebaseUser | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      unsub();
+      resolve(user);
+    };
+    const unsub = onAuthStateChanged(clientAuth, (u) => finish(u));
+    const timer = window.setTimeout(() => finish(clientAuth.currentUser), timeoutMs);
+  });
 }
 
 export async function signOutFirebase(): Promise<void> {
-  if (auth) {
+  const clientAuth = ensureClientAuth();
+  if (clientAuth) {
     try {
-      await signOut(auth);
+      await signOut(clientAuth);
     } catch {
       // Ignore signOut errors
     }

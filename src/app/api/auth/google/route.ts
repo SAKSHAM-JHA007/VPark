@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { issueSession, getSessionManager, sessionUnavailableResponse, errorResponse } from '@/lib/auth';
-import { getAdminUidAllowlist, isAllowlistedAdminUid } from '@/lib/security/access-policy.mjs';
+import { getAdminUidAllowlist, isAllowlistedAdminUid, toPublicUser } from '@/lib/security/access-policy.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,10 +51,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: result.error }, { status: result.status });
     }
 
+    const consents = await db.getUserConsents(result.user.id);
+    const hasCompletedOnboarding =
+      result.user.roles.includes('ADMIN') ||
+      consents.length > 0 ||
+      Boolean(result.user.phone) ||
+      Boolean(result.user.providerType) ||
+      (Array.isArray(result.user.vehicles) && result.user.vehicles.length > 0);
+
     const response = NextResponse.json({
       success: true,
-      user: result.user,
+      user: toPublicUser(result.user),
       isMasterAdmin: isAdmin,
+      needsOnboarding: !hasCompletedOnboarding,
       message: isAdmin ? 'Administrator authenticated.' : 'Signed in with Google.',
     });
 

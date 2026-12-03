@@ -22,6 +22,8 @@ import {
 } from '@/components/location/useSearchLocation';
 import { searchLocationStore } from '@/lib/location/searchLocationStore';
 import { YELAHANKA_ANCHORS } from '@/lib/constants';
+import { attemptSilentFirebaseRestore } from '@/lib/clientAuthSync';
+import { saveRememberedUserRecord } from '@/lib/rememberedAuth';
 import {
   MapPin,
   Calendar,
@@ -57,8 +59,15 @@ export default function RootHomePage() {
     let mounted = true;
     fetch('/api/auth/me')
       .then((res) => res.json())
-      .then((data) => {
-        if (mounted && data.success && data.user) setCurrentUser(data.user);
+      .then(async (data) => {
+        if (!mounted) return;
+        if (data.success && data.user) {
+          setCurrentUser(data.user);
+          saveRememberedUserRecord(data.user);
+        } else {
+          const restored = await attemptSilentFirebaseRestore();
+          if (mounted && restored) setCurrentUser(restored);
+        }
       })
       .catch(() => {
         // Continue as guest

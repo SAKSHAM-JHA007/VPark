@@ -148,12 +148,7 @@ export function ListingCard({ item, isSelected, onSelect, onBook }: ListingCardP
             {isPublic ? (
               <span className="vp-badge">{t('listing.publicNotBookable')}</span>
             ) : effectiveCapacity > 0 ? (
-              <span className="vp-badge vp-badge-success flex items-center gap-1.5">
-                {typeof liveCapacity === 'number' && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse inline-block" title="Live synced via Firebase" />
-                )}
-                {tn('listing.bays', effectiveCapacity)}
-              </span>
+              <span className="vp-badge vp-badge-success">{tn('listing.bays', effectiveCapacity)}</span>
             ) : (
               <span className="vp-badge vp-badge-warning">{t('listing.full')}</span>
             )}
