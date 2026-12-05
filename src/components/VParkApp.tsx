@@ -56,12 +56,11 @@ import {
   Crosshair,
   Loader2,
   RotateCcw,
-  SearchX,
   WifiOff,
-  Ticket,
   Navigation,
   Info,
 } from 'lucide-react';
+import { MonthlyGridMark, RoadmarkIcon, VGarageMark } from '@/components/BrandMarks';
 
 export type VParkTab = 'search' | 'bookings' | 'monthly' | 'provider' | 'admin';
 
@@ -390,7 +389,7 @@ export function VParkApp({ initialTab = 'search', initialIntent = 'driver' }: VP
     }
     if (emptyKind === 'filters') {
       return (
-        <EmptyState icon={<SearchX className="h-6 w-6" />} title={t('search.empty.filtersTitle')} body={t('search.empty.filtersBody')}>
+        <EmptyState icon={<RoadmarkIcon className="h-7 w-7" />} title={t('search.empty.filtersTitle')} body={t('search.empty.filtersBody')}>
           <button type="button" onClick={resetFilters} className="vp-btn vp-btn-primary">
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             {t('search.filters.reset')}
@@ -794,13 +793,13 @@ export function VParkApp({ initialTab = 'search', initialIntent = 'driver' }: VP
             </div>
 
             {!currentUser ? (
-              <EmptyState icon={<Lock className="h-6 w-6" />} title={t('bookings.signInTitle')} body={t('bookings.signInBody')}>
+              <EmptyState icon={<VGarageMark className="h-7 w-7" />} title={t('bookings.signInTitle')} body={t('bookings.signInBody')}>
                 <button type="button" onClick={() => openLoginModal('driver')} className="vp-btn vp-btn-primary">
                   {t('bookings.signIn')}
                 </button>
               </EmptyState>
             ) : bookings.length === 0 ? (
-              <EmptyState icon={<Ticket className="h-6 w-6" />} title={t('bookings.emptyTitle')} body={t('bookings.emptyBody')}>
+              <EmptyState icon={<MonthlyGridMark className="h-7 w-7" />} title={t('bookings.emptyTitle')} body={t('bookings.emptyBody')}>
                 <button type="button" onClick={() => setActiveTab('search')} className="vp-btn vp-btn-primary">
                   {t('bookings.emptyCta')}
                 </button>

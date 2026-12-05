@@ -23,7 +23,8 @@ import { validatePlateNumber, normalizeIndianPhone } from '@/lib/validation';
 import { ModalBackdrop, ModalPanel } from '@/components/motion/AnimatedModal';
 import { useDialog } from '@/components/motion/useDialog';
 import { useI18n } from '@/components/i18n/LanguageProvider';
-import { X, Phone, Car, Building2, AlertCircle, UserCheck, Loader2 } from 'lucide-react';
+import { X, Phone, Car, Building2, AlertCircle, Loader2 } from 'lucide-react';
+import { VGarageMark } from '@/components/BrandMarks';
 
 interface AuthPanelProps {
   initialIntent?: 'driver' | 'provider';
@@ -358,7 +359,7 @@ export function AuthPanel({
                   />
                 ) : (
                   <span className="vp-icon-tile h-8 w-8 rounded-full" aria-hidden="true">
-                    <UserCheck className="h-4 w-4" />
+                    <VGarageMark className="h-5 w-5" />
                   </span>
                 )}
                 <div className="min-w-0">

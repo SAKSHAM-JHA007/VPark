@@ -2,7 +2,8 @@
 
 import React, { useId } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronDown, Crosshair, Loader2, MapPin } from 'lucide-react';
+import { Check, ChevronDown, Loader2, MapPin } from 'lucide-react';
+import { PinLoopMark } from '@/components/BrandMarks';
 import { YELAHANKA_ANCHORS } from '@/lib/constants';
 import { searchLocationStore } from '@/lib/location/searchLocationStore';
 import { useI18n } from '@/components/i18n/LanguageProvider';
@@ -88,7 +89,7 @@ export function LocationMenu({ mode, onSelected, labelClassName = 'hidden sm:inl
                 className="vp-menu-item items-start"
               >
                 <span className="vp-icon-tile h-8 w-8 rounded-[10px]" aria-hidden="true">
-                  {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crosshair className="h-4 w-4" />}
+                  {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <PinLoopMark className="h-5 w-5" />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold text-ink">

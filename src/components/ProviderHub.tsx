@@ -22,6 +22,7 @@ import {
   PROVIDER_SITUATION_EVIDENCE,
 } from '@/lib/constants';
 import { ListingLocationPicker } from '@/components/maps/ListingLocationPicker';
+import { GarageBayMark, VGarageMark } from '@/components/BrandMarks';
 import { getRealtimeDb, ref as rtdbRef, set as rtdbSet } from '@/lib/firebase';
 import {
   Building2,
@@ -548,7 +549,7 @@ export function ProviderHub({
       <div className="mx-auto max-w-2xl px-4 py-14">
         <div className="vp-card flex flex-col items-center gap-4 p-8 text-center">
           <span className="vp-icon-tile h-12 w-12" aria-hidden="true">
-            {unauth ? <Lock className="h-6 w-6" /> : <Building2 className="h-6 w-6" />}
+            {unauth ? <VGarageMark className="h-8 w-8" /> : <GarageBayMark className="h-8 w-8" />}
           </span>
           <h1 className="vp-h2">{unauth ? t('provider.signInTitle') : t('provider.enableTitle')}</h1>
           <p className="max-w-md text-sm leading-relaxed text-ink-2">{unauth ? t('provider.signInBody') : t('provider.enableBody')}</p>
@@ -668,8 +669,8 @@ export function ProviderHub({
             </div>
           ) : listings.length === 0 ? (
             <div className="vp-card flex flex-col items-center gap-3 p-10 text-center animate-fade-in">
-              <span className="vp-icon-tile h-12 w-12 rounded-full" aria-hidden="true">
-                <MapPin className="h-6 w-6" />
+              <span className="vp-icon-tile h-12 w-12" aria-hidden="true">
+                <GarageBayMark className="h-8 w-8" />
               </span>
               <p className="text-base font-semibold text-ink">{t('provider.emptyTitle')}</p>
               <p className="max-w-md text-sm text-ink-2">{t('provider.emptyBody')}</p>

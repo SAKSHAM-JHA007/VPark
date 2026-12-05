@@ -570,7 +570,7 @@ body {
     color: var(--info-ink);
   }
 
-  /* Icon tile used next to section and card titles */
+  /* Architectural monochrome icon tile used next to section and card titles */
   .vp-icon-tile {
     display: inline-flex;
     align-items: center;
@@ -579,11 +579,12 @@ body {
     width: 2.5rem;
     height: 2.5rem;
     border-radius: var(--radius-control);
-    background-color: var(--accent-soft);
-    color: var(--transit-accent);
+    background-color: var(--surface-alt);
+    border: 1px solid var(--hairline);
+    color: var(--ink);
   }
   .oled .vp-icon-tile {
-    border: 1px solid var(--hairline);
+    border: 1px solid var(--hairline-strong);
   }
 
   /* Menus (navbar popovers) */

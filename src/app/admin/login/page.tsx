@@ -7,7 +7,8 @@ import { VParkLogo } from '@/components/VParkLogo';
 import { ThemeToggle } from '@/components/nav/ThemeToggle';
 import { consumeGoogleRedirectResult, signInWithGooglePopup, signOutFirebase } from '@/lib/firebase';
 import { markExplicitSignOut, saveRememberedUserRecord } from '@/lib/rememberedAuth';
-import { ShieldCheck, ArrowRight, ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Loader2 } from 'lucide-react';
+import { VGarageMark } from '@/components/BrandMarks';
 
 // Admin access is granted only to Google accounts whose Firebase UID is on the
 // server-side VPARK_ADMIN_FIREBASE_UIDS allowlist. There is no admin password.
@@ -111,7 +112,7 @@ export default function MasterAdminLoginPage() {
         <div className="vp-card w-full max-w-md p-6 sm:p-8 shadow-raised space-y-6">
           <div className="space-y-2 text-center">
             <div className="vp-icon-tile w-12 h-12 rounded-control mx-auto">
-              <ShieldCheck className="w-6 h-6 text-[var(--transit-accent)]" />
+              <VGarageMark className="w-8 h-8" />
             </div>
             <h1 className="vp-h2">Admin sign-in</h1>
             <p className="text-sm text-ink-2">

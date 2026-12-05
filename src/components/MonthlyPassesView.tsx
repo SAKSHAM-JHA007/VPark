@@ -4,7 +4,8 @@ import React, { useState, useEffect, useId } from 'react';
 import { MonthlyPass, Listing } from '@/types';
 import { staggerStyle } from '@/components/motion/tokens';
 import { useI18n } from '@/components/i18n/LanguageProvider';
-import { Calendar, ArrowRight, Loader2, Ticket } from 'lucide-react';
+import { ArrowRight, Loader2, Ticket } from 'lucide-react';
+import { MonthlyGridMark } from '@/components/BrandMarks';
 
 interface MonthlyPassesViewProps {
   onRequireAuth?: () => void;
@@ -92,7 +93,7 @@ export function MonthlyPassesView({ onRequireAuth }: MonthlyPassesViewProps = {}
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <div className="vp-card flex flex-col gap-4 p-6 sm:flex-row sm:items-center animate-fade-up">
         <span className="vp-icon-tile h-12 w-12" aria-hidden="true">
-          <Calendar className="h-6 w-6" />
+          <MonthlyGridMark className="h-7 w-7" />
         </span>
         <div>
           <h1 className="vp-h2">{t('monthly.title')}</h1>

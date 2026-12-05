@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Car, Home, Info, Lock, ShieldCheck, FileDown } from 'lucide-react';
+import { ArrowRight, Info, Lock, ShieldCheck, FileDown } from 'lucide-react';
+import { GarageBayMark, RoadmarkIcon } from '@/components/BrandMarks';
 import { useI18n } from '@/components/i18n/LanguageProvider';
 import type { TranslationKey } from '@/lib/i18n';
 
@@ -155,7 +156,7 @@ export function HowItWorks({
           <div className="flex flex-1 flex-col p-6 sm:p-8">
             <header className="flex items-start gap-4">
               <span className="vp-icon-tile h-12 w-12" aria-hidden="true">
-                <Car className="h-6 w-6" />
+                <RoadmarkIcon className="h-8 w-8" />
               </span>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-[var(--transit-accent)]">{t('how.driverLabel')}</p>
@@ -184,11 +185,8 @@ export function HowItWorks({
           <div className="h-1 bg-[var(--host-ink)] opacity-80" aria-hidden="true" />
           <div className="flex flex-1 flex-col p-6 sm:p-8">
             <header className="flex items-start gap-4">
-              <span
-                className="inline-flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-control bg-[var(--host-bg)] text-[var(--host-ink)] ring-1 ring-[var(--host-border)]"
-                aria-hidden="true"
-              >
-                <Home className="h-6 w-6" />
+              <span className="vp-icon-tile h-12 w-12" aria-hidden="true">
+                <GarageBayMark className="h-8 w-8" />
               </span>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-[var(--host-ink)]">{t('how.ownerLabel')}</p>

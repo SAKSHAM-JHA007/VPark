@@ -11,7 +11,8 @@ import { attemptSilentFirebaseRestore } from '@/lib/clientAuthSync';
 import { signOutFirebase } from '@/lib/firebase';
 import { markExplicitSignOut } from '@/lib/rememberedAuth';
 import { User } from '@/types';
-import { ArrowLeft, ArrowRight, LogOut, UserCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LogOut } from 'lucide-react';
+import { VGarageMark } from '@/components/BrandMarks';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -93,7 +94,7 @@ export default function LoginPage() {
                   />
                 ) : (
                   <span className="vp-icon-tile h-11 w-11 rounded-full">
-                    <UserCheck className="h-5 w-5" />
+                    <VGarageMark className="h-7 w-7" />
                   </span>
                 )}
                 <div className="min-w-0">

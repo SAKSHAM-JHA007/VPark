@@ -29,15 +29,13 @@ import {
   Calendar,
   Clock,
   ArrowRight,
-  Zap,
-  ShieldCheck,
-  Building2,
   Car,
   Store,
   X,
   Crosshair,
   Loader2,
 } from 'lucide-react';
+import { EvBayMark, MonthlyGridMark, VGarageMark } from '@/components/BrandMarks';
 
 const DEVICE_OPTION = '__device__';
 
@@ -293,18 +291,18 @@ export default function RootHomePage() {
 
         {/* Feature highlights */}
         <section className="grid grid-cols-1 gap-4 md:grid-cols-3" aria-label={t('how.title')}>
-          <div className="vp-card flex items-start gap-3.5 p-5">
-            <span className="vp-icon-tile" aria-hidden="true">
-              <Zap className="h-5 w-5" />
+          <div className="vp-card flex items-start gap-4 p-5">
+            <span className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-control border border-hairline bg-surface-alt text-ink" aria-hidden="true">
+              <EvBayMark className="h-7 w-7" />
             </span>
             <div className="space-y-1">
               <h3 className="text-[15px] font-semibold text-ink">{t('home.features.evTitle')}</h3>
               <p className="text-sm leading-relaxed text-ink-2">{t('home.features.evBody')}</p>
             </div>
           </div>
-          <div className="vp-card flex items-start gap-3.5 p-5">
-            <span className="vp-icon-tile" aria-hidden="true">
-              <ShieldCheck className="h-5 w-5" />
+          <div className="vp-card flex items-start gap-4 p-5">
+            <span className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-control border border-hairline bg-surface-alt text-ink" aria-hidden="true">
+              <VGarageMark className="h-7 w-7" />
             </span>
             <div className="space-y-1">
               <h3 className="text-[15px] font-semibold text-ink">{t('home.features.reviewedTitle')}</h3>
@@ -315,9 +313,9 @@ export default function RootHomePage() {
             href="/driver/home?tab=monthly"
             className="vp-card group flex items-start justify-between gap-3.5 p-5 transition-[background-color,box-shadow,transform] duration-200 ease-out-quart hover:bg-surface-alt hover:shadow-raised motion-safe:hover:-translate-y-0.5"
           >
-            <span className="flex items-start gap-3.5">
-              <span className="vp-icon-tile" aria-hidden="true">
-                <Building2 className="h-5 w-5" />
+            <span className="flex items-start gap-4">
+              <span className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-control border border-hairline bg-surface-alt text-ink" aria-hidden="true">
+                <MonthlyGridMark className="h-7 w-7" />
               </span>
               <span className="space-y-1">
                 <span className="block text-[15px] font-semibold text-ink">{t('home.features.monthlyTitle')}</span>

@@ -2,7 +2,8 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Compass, Home, Search, HelpCircle } from 'lucide-react';
+import { Home, Search, HelpCircle } from 'lucide-react';
+import { RoadmarkIcon } from '@/components/BrandMarks';
 import { PublicHeader } from '@/components/nav/PublicHeader';
 import { SiteFooter } from '@/components/nav/SiteFooter';
 import { useI18n } from '@/components/i18n/LanguageProvider';
@@ -14,8 +15,8 @@ export function NotFoundContent() {
       <PublicHeader />
       <main id="main-content" className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center space-y-8 px-4 py-16 text-center sm:py-24">
         <div className="relative">
-          <span className="vp-icon-tile h-24 w-24 rounded-3xl animate-scale-in" aria-hidden="true">
-            <Compass className="h-12 w-12 animate-spin-slow" />
+          <span className="vp-icon-tile h-24 w-24 rounded-card animate-scale-in" aria-hidden="true">
+            <RoadmarkIcon className="h-14 w-14" />
           </span>
           <span className="absolute -right-2 -top-2 rounded-full bg-rose-600 px-2.5 py-0.5 font-mono text-[11px] font-bold text-white shadow-card animate-pop [animation-delay:350ms]">
             404
