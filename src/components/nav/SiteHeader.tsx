@@ -8,8 +8,7 @@ import { Presence } from '@/components/motion/Presence';
 import { DropdownSurface } from '@/components/motion/AnimatedModal';
 import { useI18n } from '@/components/i18n/LanguageProvider';
 import { LocationMenu } from './LocationMenu';
-import { LanguageMenu, MobilePreferences } from './PreferenceMenus';
-import { ThemeToggle } from './ThemeToggle';
+import { MobilePreferences } from './PreferenceMenus';
 
 export interface SiteNavItem {
   key: string;
@@ -53,12 +52,11 @@ export function SiteHeader({ navItems, onLogoClick, locationMode, onLocationSele
   const panelRef = useRef<HTMLDivElement>(null);
 
   const isEnglish = lang === 'en';
-  // Six nav items plus location, language, theme and account controls need ~1250px in
-  // English and more in Kannada/Hindi, so the full bar starts at `xl` (1280px).
+  // Collapse cleanly into the mobile menu on viewports smaller than `md` (768px).
   const bp: NavBreakpoints = {
-    desktopOnly: 'hidden xl:flex',
-    compactOnly: 'xl:hidden',
-    wideOnly: isEnglish ? 'hidden xl:inline' : 'hidden 2xl:inline',
+    desktopOnly: 'hidden md:flex',
+    compactOnly: 'md:hidden',
+    wideOnly: isEnglish ? 'hidden md:inline' : 'hidden lg:inline',
   };
 
   useEffect(() => {
@@ -85,7 +83,7 @@ export function SiteHeader({ navItems, onLogoClick, locationMode, onLocationSele
 
   // Close the compact menu if the window grows into the desktop layout.
   useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1280px)');
+    const mq = window.matchMedia('(min-width: 768px)');
     const onChange = () => mq.matches && setOpen(false);
     mq.addEventListener?.('change', onChange);
     return () => mq.removeEventListener?.('change', onChange);
@@ -135,18 +133,17 @@ export function SiteHeader({ navItems, onLogoClick, locationMode, onLocationSele
           </Link>
         )}
 
-        <nav aria-label={t('nav.mainLabel')} className={`${bp.desktopOnly} ml-4 items-center gap-0.5 xl:ml-6`}>
+        <nav aria-label={t('nav.mainLabel')} className={`${bp.desktopOnly} ml-4 items-center gap-1 lg:ml-7 lg:gap-3`}>
           {navItems.map((item) => renderItem(item, false))}
         </nav>
 
-        <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
+        <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2.5">
           <LocationMenu
             mode={locationMode}
             onSelected={onLocationSelected}
             labelClassName={isEnglish ? 'hidden sm:inline' : 'hidden md:inline'}
           />
-          <LanguageMenu labelClassName="hidden sm:inline" />
-          <ThemeToggle />
+          <span className="hidden h-5 w-px bg-slate-200 dark:bg-[var(--nav-border)] sm:inline-block" aria-hidden="true" />
           {actions?.(bp)}
           <button
             ref={buttonRef}

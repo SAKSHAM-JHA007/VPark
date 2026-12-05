@@ -58,15 +58,15 @@ export function LocationMenu({ mode, onSelected, labelClassName = 'hidden sm:inl
           <button
             {...props}
             aria-label={t('location.triggerLabel', { place: label })}
-            className="vp-nav-control max-w-[13rem] px-2.5 sm:px-3"
+            className="inline-flex min-h-[2.25rem] max-w-[13rem] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[#374151] transition-colors hover:bg-slate-100 hover:text-[#111827] dark:text-[var(--nav-ink)] dark:hover:bg-[var(--nav-hover-bg)]"
           >
             {locating ? (
-              <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin text-[var(--transit-accent)]" aria-hidden="true" />
+              <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin text-blue-600 dark:text-[var(--transit-accent)]" aria-hidden="true" />
             ) : (
-              <MapPin className="h-4 w-4 flex-shrink-0 text-[var(--transit-accent)]" aria-hidden="true" />
+              <MapPin className="h-4 w-4 flex-shrink-0 text-blue-600 dark:text-[var(--transit-accent)]" aria-hidden="true" />
             )}
-            <span className={`${labelClassName} truncate text-[var(--nav-ink)]`}>{label}</span>
-            <ChevronDown className={`${labelClassName} h-3.5 w-3.5 flex-shrink-0 opacity-70`} aria-hidden="true" />
+            <span className={`${labelClassName} truncate`}>{label}</span>
+            <ChevronDown className={`${labelClassName} h-3.5 w-3.5 flex-shrink-0 opacity-60`} aria-hidden="true" />
           </button>
         )}
       >

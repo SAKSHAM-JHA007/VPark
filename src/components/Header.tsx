@@ -5,6 +5,7 @@ import { User, UserRole } from '@/types';
 import { useI18n } from '@/components/i18n/LanguageProvider';
 import { SiteHeader, type SiteNavItem } from '@/components/nav/SiteHeader';
 import { MenuLabel, NavMenu } from '@/components/nav/NavMenu';
+import { MobilePreferences } from '@/components/nav/PreferenceMenus';
 import { Bell, ChevronDown, FileText, Car, Calendar, LogOut, PlusCircle, ShieldCheck, Building2 } from 'lucide-react';
 
 type Tab = 'search' | 'bookings' | 'monthly' | 'provider' | 'admin';
@@ -109,14 +110,14 @@ export function Header({
               onClick={() => onTabChange('bookings')}
               aria-label={t('nav.bookingsBadge', { count: bookingsCount })}
               title={t('account.myBookings')}
-              className="vp-nav-control relative hidden sm:inline-flex"
+              className="relative hidden h-9 w-9 items-center justify-center rounded-full text-[#374151] transition-colors hover:bg-slate-100 hover:text-[#111827] dark:text-[var(--nav-ink-muted)] dark:hover:bg-[var(--nav-hover-bg)] dark:hover:text-[var(--nav-ink)] sm:inline-flex"
             >
               <Bell className="h-4 w-4" aria-hidden="true" />
               {bookingsCount > 0 && (
                 <span
                   key={bookingsCount}
                   aria-hidden="true"
-                  className="absolute -right-1 -top-1 min-w-[1.125rem] rounded-full bg-brand px-1 text-center text-[10px] font-bold leading-[1.125rem] text-white animate-pop"
+                  className="absolute -right-0.5 -top-0.5 min-w-[1.125rem] rounded-full bg-brand px-1 text-center text-[10px] font-bold leading-[1.125rem] text-white animate-pop"
                 >
                   {bookingsCount}
                 </span>
@@ -126,14 +127,18 @@ export function Header({
             <NavMenu
               panelClassName="w-72"
               trigger={(props) => (
-                <button {...props} aria-label={t('account.openMenu')} className="vp-nav-control gap-2 pl-1 pr-2 sm:pr-2.5">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand text-xs font-bold text-white" aria-hidden="true">
+                <button
+                  {...props}
+                  aria-label={t('account.openMenu')}
+                  className="inline-flex min-h-[2.25rem] items-center gap-2 rounded-full py-1 pl-1 pr-2 text-sm font-medium text-[#111827] transition-colors hover:bg-slate-100 dark:text-[var(--nav-ink)] dark:hover:bg-[var(--nav-hover-bg)]"
+                >
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white" aria-hidden="true">
                     {(currentUser.name || 'V')[0].toUpperCase()}
                   </span>
-                  <span className="hidden max-w-[8rem] truncate text-sm font-medium text-[var(--nav-ink)] md:inline">
+                  <span className="hidden max-w-[8rem] truncate md:inline">
                     {currentUser.name || currentUser.phone}
                   </span>
-                  <ChevronDown className="hidden h-3.5 w-3.5 sm:block" aria-hidden="true" />
+                  <ChevronDown className="hidden h-3.5 w-3.5 opacity-60 sm:block" aria-hidden="true" />
                 </button>
               )}
             >
@@ -270,6 +275,10 @@ export function Header({
                       <FileText className="h-4 w-4 text-ink-3" aria-hidden="true" />
                       {t('account.privacy')}
                     </button>
+                  </div>
+
+                  <div className="border-t border-hairline px-2 py-2.5">
+                    <MobilePreferences />
                   </div>
 
                   <div className="border-t border-hairline pt-1.5">

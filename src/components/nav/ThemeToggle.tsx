@@ -41,7 +41,7 @@ type DocumentWithVT = Document & { startViewTransition?: (update: () => void) =>
  * API the colours cross-fade briefly; with `prefers-reduced-motion` the switch is instant.
  * Clicks during a running reveal are ignored.
  */
-export function ThemeToggle({ className = '' }: { className?: string }) {
+export function ThemeToggle({ className = '', showLabel = false }: { className?: string; showLabel?: boolean }) {
   const { t } = useI18n();
   const { theme, setTheme, mounted } = useTheme();
   const busyRef = useRef(false);
@@ -161,7 +161,6 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
 
   const toOled = theme !== 'oled';
   const label = toOled ? t('theme.switchToOled') : t('theme.switchToLight');
-  const Icon = theme === 'oled' ? MoonStar : Sun;
 
   return (
     <button
@@ -169,27 +168,34 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
       onClick={onClick}
       aria-label={mounted ? label : t('theme.label')}
       title={mounted ? label : undefined}
-      className={`vp-nav-control overflow-hidden transition-all duration-300 ${className}`}
+      className={`${
+        showLabel
+          ? 'inline-flex items-center gap-2 rounded-lg border border-hairline bg-surface-alt px-2.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-surface'
+          : 'vp-nav-control overflow-hidden transition-all duration-300'
+      } ${className}`}
     >
       {mounted ? (
-        <span className="relative flex items-center justify-center w-4 h-4">
-          <Sun
-            className={`h-4 w-4 text-amber-500 absolute transition-all duration-300 ease-out ${
-              theme === 'light'
-                ? 'rotate-0 scale-100 opacity-100'
-                : 'rotate-90 scale-0 opacity-0'
-            }`}
-            aria-hidden="true"
-          />
-          <MoonStar
-            className={`h-4 w-4 text-[var(--accent-soft-ink)] absolute transition-all duration-300 ease-out ${
-              theme === 'oled'
-                ? 'rotate-0 scale-100 opacity-100'
-                : '-rotate-90 scale-0 opacity-0'
-            }`}
-            aria-hidden="true"
-          />
-        </span>
+        <>
+          <span className="relative flex h-[18px] w-[18px] items-center justify-center">
+            <Sun
+              className={`h-[18px] w-[18px] absolute transition-all duration-300 ease-out ${
+                theme === 'light'
+                  ? 'rotate-0 scale-100 opacity-100'
+                  : 'rotate-90 scale-0 opacity-0'
+              }`}
+              aria-hidden="true"
+            />
+            <MoonStar
+              className={`h-[18px] w-[18px] absolute transition-all duration-300 ease-out ${
+                theme === 'oled'
+                  ? 'rotate-0 scale-100 opacity-100'
+                  : '-rotate-90 scale-0 opacity-0'
+              }`}
+              aria-hidden="true"
+            />
+          </span>
+          {showLabel && <span>{theme === 'oled' ? 'OLED Dark' : 'Light'}</span>}
+        </>
       ) : (
         <Sun className="h-4 w-4 opacity-0" aria-hidden="true" />
       )}

@@ -50,17 +50,19 @@ import {
   Calendar,
   Clock,
   Car,
-  Store,
+  Bike,
+  Zap,
+  Umbrella,
   ArrowRight,
-  Lock,
   Crosshair,
   Loader2,
   RotateCcw,
   WifiOff,
-  Navigation,
   Info,
+  Bell,
+  CheckCircle2,
 } from 'lucide-react';
-import { MonthlyGridMark, RoadmarkIcon, VGarageMark } from '@/components/BrandMarks';
+import { MonthlyGridMark, PinLoopMark, RoadmarkIcon, VGarageMark } from '@/components/BrandMarks';
 
 export type VParkTab = 'search' | 'bookings' | 'monthly' | 'provider' | 'admin';
 
@@ -88,6 +90,7 @@ export function VParkApp({ initialTab = 'search', initialIntent = 'driver' }: VP
   const [selectedTime, setSelectedTime] = useState<string>('afternoon');
   const [filters, setFilters] = useState<SearchFiltersState>(DEFAULT_FILTERS);
   const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_SEARCH_RADIUS_KM);
+  const [notifySpotArea, setNotifySpotArea] = useState<string | null>(null);
 
   // Data state
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -113,7 +116,6 @@ export function VParkApp({ initialTab = 'search', initialIntent = 'driver' }: VP
   const center = centerOf(searchLocation);
   const isDevice = searchLocation.kind === 'device';
   const placeLabel = fullLocationLabel(searchLocation, t);
-  const locationKey = isDevice ? `device:${center.lat}:${center.lng}` : `anchor:${searchLocation.anchorId}`;
 
   // Tab content fades in only after the user (or a URL param) switches tabs.
   const initialTabRef = useRef<VParkTab>(activeTab);
@@ -338,25 +340,19 @@ export function VParkApp({ initialTab = 'search', initialIntent = 'driver' }: VP
     });
   };
 
-  const fieldClass =
-    'relative flex min-h-[3.5rem] items-center gap-3 rounded-control border border-hairline bg-surface-alt px-3.5 py-2 transition-[border-color,box-shadow] duration-200 hover:border-hairline-strong focus-within:border-[var(--transit-accent)] focus-within:shadow-[var(--focus-ring)]';
-  const fieldLabel = 'block text-[11px] font-semibold uppercase tracking-wider text-ink-3';
-  const fieldSelect = 'w-full cursor-pointer appearance-none truncate bg-transparent pr-1 text-sm font-semibold text-ink focus:outline-none';
+  const fieldLabel = 'block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-ink-3';
+  const fieldSelect = 'w-full cursor-pointer appearance-none truncate bg-transparent pr-1 text-sm font-semibold text-slate-900 dark:text-ink focus:outline-none';
   const filterSelect =
-    'min-h-[2.25rem] cursor-pointer rounded-full border border-hairline-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:border-ink-3 focus:border-[var(--transit-accent)] focus:outline-none focus:shadow-[var(--focus-ring)]';
+    'min-h-[2.25rem] cursor-pointer rounded-full border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:border-slate-300 focus:border-blue-600 focus:outline-none dark:border-hairline-strong dark:bg-surface dark:text-ink';
+
+  const filterChipClass = (active: boolean) =>
+    `inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors ${
+      active
+        ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-[var(--transit-accent)] dark:bg-[var(--accent-soft)] dark:text-[var(--accent-soft-ink)]'
+        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-hairline-strong dark:bg-surface dark:text-ink-2 dark:hover:text-ink'
+    }`;
 
   const emptyKind = classifyEmptyResults({ center, filters, isDeviceLocation: isDevice });
-
-  const anchorChips = (
-    <div className="flex flex-wrap justify-center gap-2">
-      {YELAHANKA_ANCHORS.map((anchor) => (
-        <button key={anchor.id} type="button" onClick={() => chooseAnchor(anchor.id)} className="vp-btn vp-btn-secondary vp-btn-sm">
-          <MapPin className="h-3.5 w-3.5 text-[var(--transit-accent)]" aria-hidden="true" />
-          {anchor.locality}
-        </button>
-      ))}
-    </div>
-  );
 
   const renderEmptyState = () => {
     if (searchError) {
@@ -369,54 +365,88 @@ export function VParkApp({ initialTab = 'search', initialIntent = 'driver' }: VP
         </EmptyState>
       );
     }
-    if (emptyKind === 'outsideCoverage') {
-      return (
-        <EmptyState
-          icon={<EmptyBayIllustration />}
-          bare
-          title={t('search.empty.outsideTitle')}
-          body={t('search.empty.outsideBody', { km: radiusKm })}
-        >
-          {radiusKm < MAX_SEARCH_RADIUS_KM && (
-            <button type="button" onClick={() => setRadiusKm(MAX_SEARCH_RADIUS_KM)} className="vp-btn vp-btn-secondary">
-              {t('search.empty.widen')}
-            </button>
-          )}
-          <p className="pt-2 text-sm font-semibold text-ink">{t('search.empty.tryLandmark')}</p>
-          {anchorChips}
-        </EmptyState>
-      );
-    }
-    if (emptyKind === 'filters') {
-      return (
-        <EmptyState icon={<RoadmarkIcon className="h-7 w-7" />} title={t('search.empty.filtersTitle')} body={t('search.empty.filtersBody')}>
-          <button type="button" onClick={resetFilters} className="vp-btn vp-btn-primary">
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            {t('search.filters.reset')}
-          </button>
-          {radiusKm < MAX_SEARCH_RADIUS_KM && (
-            <button type="button" onClick={() => setRadiusKm(MAX_SEARCH_RADIUS_KM)} className="vp-btn vp-btn-secondary">
-              {t('search.empty.widen')}
-            </button>
-          )}
-        </EmptyState>
-      );
-    }
+
+    const nextExpandKm = radiusKm < 10 ? 10 : MAX_SEARCH_RADIUS_KM;
+    const canExpand = radiusKm < MAX_SEARCH_RADIUS_KM;
+    const isNotified = notifySpotArea === placeLabel;
+
+    const title =
+      emptyKind === 'outsideCoverage'
+        ? t('search.empty.outsideTitle')
+        : emptyKind === 'filters'
+        ? t('search.empty.filtersTitle')
+        : t('search.empty.nearbyTitle', { km: radiusKm });
+    const body =
+      emptyKind === 'outsideCoverage'
+        ? t('search.empty.outsideBody', { km: radiusKm })
+        : emptyKind === 'filters'
+        ? t('search.empty.filtersBody')
+        : t('search.empty.nearbyBody');
+
     return (
-      <EmptyState
-        icon={<EmptyBayIllustration />}
-        bare
-        title={t('search.empty.nearbyTitle', { km: radiusKm })}
-        body={t('search.empty.nearbyBody')}
-      >
-        {radiusKm < MAX_SEARCH_RADIUS_KM && (
-          <button type="button" onClick={() => setRadiusKm(MAX_SEARCH_RADIUS_KM)} className="vp-btn vp-btn-secondary">
-            {t('search.empty.widen')}
+      <div className="vp-card flex flex-col items-center gap-4 px-6 py-12 text-center animate-fade-in">
+        <span
+          className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-blue-100 bg-blue-50 text-blue-600 dark:border-hairline dark:bg-surface-alt dark:text-[var(--transit-accent)]"
+          aria-hidden="true"
+        >
+          <PinLoopMark className="h-7 w-7" />
+        </span>
+
+        <div className="max-w-md space-y-1.5">
+          <h3 className="text-lg font-semibold text-ink">{title}</h3>
+          <p className="text-sm leading-relaxed text-ink-2">{body}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+          {emptyKind === 'filters' ? (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              {t('search.filters.reset')}
+            </button>
+          ) : canExpand ? (
+            <button
+              type="button"
+              onClick={() => setRadiusKm(nextExpandKm)}
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+            >
+              <MapPin className="h-4 w-4" aria-hidden="true" />
+              {`Expand search to ${nextExpandKm} km`}
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => {
+              resetFilters();
+              chooseAnchor(YELAHANKA_ANCHORS[0].id);
+              setRadiusKm(MAX_SEARCH_RADIUS_KM);
+            }}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-hairline-strong dark:bg-surface dark:text-ink dark:hover:bg-surface-alt"
+          >
+            View all Yelahanka pilot spaces
+          </button>
+        </div>
+
+        {isNotified ? (
+          <p role="status" className="inline-flex items-center gap-1.5 pt-1 text-sm font-medium text-[var(--success-ink)]">
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            {`We’ll notify you when a spot opens near ${placeLabel}.`}
+          </p>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setNotifySpotArea(placeLabel)}
+            className="inline-flex items-center gap-1.5 pt-1 text-sm font-medium text-blue-600 transition-colors hover:text-blue-700 dark:text-[var(--transit-accent)]"
+          >
+            <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+            Notify me when a spot opens here
           </button>
         )}
-        <p className="pt-2 text-sm font-semibold text-ink">{t('search.empty.tryLandmark')}</p>
-        {anchorChips}
-      </EmptyState>
+      </div>
     );
   };
 
@@ -483,182 +513,173 @@ export function VParkApp({ initialTab = 'search', initialIntent = 'driver' }: VP
               </div>
             )}
 
-            {/* Search console */}
-            <div id="vpark-search" ref={searchSectionRef} className="border-b border-hairline px-4 py-7 sm:px-6 sm:py-9 lg:px-8">
-              <div className="mx-auto max-w-7xl space-y-5">
+            {/* Search hero & unified bar */}
+            <div
+              id="vpark-search"
+              ref={searchSectionRef}
+              className="border-b border-slate-200/80 bg-gradient-to-b from-blue-50/60 to-slate-50/40 px-4 py-8 dark:border-hairline dark:from-black dark:to-black sm:px-6 sm:py-10 lg:px-8"
+            >
+              <div className="mx-auto max-w-7xl space-y-6">
                 <div className="max-w-3xl">
                   <h1 className="vp-h1 animate-fade-up">{t('planner.title')}</h1>
                   <p className="vp-lead mt-2">{t('search.subtitle')}</p>
                 </div>
 
-                <div className="vp-card space-y-4 p-4 sm:p-5 animate-fade-up [animation-delay:80ms]">
-                  <div role="group" aria-label={t('planner.modeLabel')} className="inline-flex gap-1 rounded-full bg-surface-alt p-1">
-                    <button
-                      type="button"
-                      aria-pressed="true"
-                      className="inline-flex min-h-[2.25rem] items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold text-[var(--transit-accent)] shadow-card ring-1 ring-[var(--hairline)]"
-                    >
-                      <Car className="h-4 w-4" aria-hidden="true" />
-                      {t('planner.modeFind')}
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed="false"
-                      onClick={goToProvider}
-                      className="inline-flex min-h-[2.25rem] items-center gap-2 rounded-full px-4 text-sm font-semibold text-ink-2 transition-colors hover:text-ink"
-                    >
-                      <Store className="h-4 w-4" aria-hidden="true" />
-                      {t('planner.modeRent')}
-                    </button>
-                  </div>
-
+                <div className="rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm dark:border-hairline dark:bg-surface animate-fade-up [animation-delay:80ms]">
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       fetchListings();
                       resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     }}
-                    className="grid grid-cols-1 gap-3 md:grid-cols-12"
+                    className="flex flex-col gap-2 md:flex-row md:items-stretch"
                   >
-                    <div className={`md:col-span-5 ${fieldClass}`}>
-                      <MapPin className="h-4 w-4 flex-shrink-0 text-[var(--transit-accent)]" aria-hidden="true" />
-                      <div className="min-w-0 flex-1">
-                        <label htmlFor={ids.location} className={fieldLabel}>
-                          {t('planner.location')}
-                        </label>
-                        <select
-                          id={ids.location}
-                          value={isDevice ? DEVICE_OPTION : searchLocation.anchorId}
-                          onChange={(e) => {
-                            if (e.target.value !== DEVICE_OPTION) chooseAnchor(e.target.value);
+                    <div className="flex flex-1 flex-col divide-y divide-slate-200 dark:divide-[var(--hairline)] md:flex-row md:divide-x md:divide-y-0">
+                      <div className="flex min-w-0 flex-[2] items-center gap-3 px-3.5 py-2.5">
+                        <MapPin className="h-4 w-4 flex-shrink-0 text-blue-600 dark:text-[var(--transit-accent)]" aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                          <label htmlFor={ids.location} className={fieldLabel}>
+                            {t('planner.location')}
+                          </label>
+                          <select
+                            id={ids.location}
+                            value={isDevice ? DEVICE_OPTION : searchLocation.anchorId}
+                            onChange={(e) => {
+                              if (e.target.value !== DEVICE_OPTION) chooseAnchor(e.target.value);
+                            }}
+                            className={fieldSelect}
+                          >
+                            {isDevice && <option value={DEVICE_OPTION}>{shortLocationLabel(searchLocation, t)}</option>}
+                            {YELAHANKA_ANCHORS.map((anchor) => (
+                              <option key={anchor.id} value={anchor.id}>
+                                {anchor.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (locateStatus !== 'locating') locate();
                           }}
-                          className={fieldSelect}
+                          aria-label={t('location.useCurrent')}
+                          title={t('location.useCurrent')}
+                          className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-blue-600 transition-colors hover:bg-blue-50 dark:text-[var(--transit-accent)] dark:hover:bg-surface-alt"
                         >
-                          {isDevice && <option value={DEVICE_OPTION}>{shortLocationLabel(searchLocation, t)}</option>}
-                          {YELAHANKA_ANCHORS.map((anchor) => (
-                            <option key={anchor.id} value={anchor.id}>
-                              {anchor.name}
-                            </option>
-                          ))}
-                        </select>
+                          {locateStatus === 'locating' ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          <span className="hidden sm:inline">{t('planner.useLocation')}</span>
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (locateStatus !== 'locating') locate();
-                        }}
-                        aria-label={t('location.useCurrent')}
-                        title={t('location.useCurrent')}
-                        className="vp-btn vp-btn-ghost vp-btn-sm -mr-1.5 flex-shrink-0 px-2.5 text-[var(--transit-accent)]"
-                      >
-                        {locateStatus === 'locating' ? (
-                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <Crosshair className="h-4 w-4" aria-hidden="true" />
-                        )}
-                        <span className="hidden lg:inline">{t('planner.useLocation')}</span>
-                      </button>
-                    </div>
 
-                    <div className={`md:col-span-2 ${fieldClass}`}>
-                      <Calendar className="h-4 w-4 flex-shrink-0 text-ink-3" aria-hidden="true" />
-                      <div className="min-w-0 flex-1">
-                        <label htmlFor={ids.date} className={fieldLabel}>
-                          {t('planner.date')}
-                        </label>
-                        <select id={ids.date} value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className={fieldSelect}>
-                          <option value="today">{t('planner.dates.today')}</option>
-                          <option value="tomorrow">{t('planner.dates.tomorrow')}</option>
-                          <option value="weekend">{t('planner.dates.weekend')}</option>
-                        </select>
+                      <div className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-2.5">
+                        <Calendar className="h-4 w-4 flex-shrink-0 text-slate-400 dark:text-ink-3" aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                          <label htmlFor={ids.date} className={fieldLabel}>
+                            {t('planner.date')}
+                          </label>
+                          <select id={ids.date} value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className={fieldSelect}>
+                            <option value="today">{t('planner.dates.today')}</option>
+                            <option value="tomorrow">{t('planner.dates.tomorrow')}</option>
+                            <option value="weekend">{t('planner.dates.weekend')}</option>
+                          </select>
+                        </div>
                       </div>
-                    </div>
 
-                    <div className={`md:col-span-3 ${fieldClass}`}>
-                      <Clock className="h-4 w-4 flex-shrink-0 text-ink-3" aria-hidden="true" />
-                      <div className="min-w-0 flex-1">
-                        <label htmlFor={ids.time} className={fieldLabel}>
-                          {t('planner.time')}
-                        </label>
-                        <select id={ids.time} value={selectedTime} onChange={(e) => setSelectedTime(e.target.value)} className={fieldSelect}>
-                          <option value="afternoon">{t('planner.times.afternoon')}</option>
-                          <option value="morning">{t('planner.times.morning')}</option>
-                          <option value="evening">{t('planner.times.evening')}</option>
-                          <option value="fullDay">{t('planner.times.fullDay')}</option>
-                        </select>
+                      <div className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-2.5">
+                        <Clock className="h-4 w-4 flex-shrink-0 text-slate-400 dark:text-ink-3" aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                          <label htmlFor={ids.time} className={fieldLabel}>
+                            {t('planner.time')}
+                          </label>
+                          <select id={ids.time} value={selectedTime} onChange={(e) => setSelectedTime(e.target.value)} className={fieldSelect}>
+                            <option value="afternoon">{t('planner.times.afternoon')}</option>
+                            <option value="morning">{t('planner.times.morning')}</option>
+                            <option value="evening">{t('planner.times.evening')}</option>
+                            <option value="fullDay">{t('planner.times.fullDay')}</option>
+                          </select>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="md:col-span-2">
-                      <button type="submit" className="group/cta vp-btn vp-btn-primary vp-btn-lg h-full min-h-[3.5rem] w-full rounded-control">
-                        {t('planner.search')}
-                        <ArrowRight className="h-4 w-4 transition-transform duration-200 ease-out-quart group-hover/cta:translate-x-0.5" aria-hidden="true" />
-                      </button>
-                    </div>
+                    <button
+                      type="submit"
+                      className="group/cta inline-flex min-h-[3.25rem] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30"
+                    >
+                      {t('planner.search')}
+                      <ArrowRight className="h-4 w-4 transition-transform duration-200 ease-out-quart group-hover/cta:translate-x-0.5" aria-hidden="true" />
+                    </button>
                   </form>
 
-                  {locateError && (
-                    <p role="alert" className="vp-alert vp-alert-warning">
-                      <Info className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
-                      <span>{t(geolocationErrorKey(locateError))}</span>
-                    </p>
-                  )}
-                  {reloadNotice && (
-                    <p role="status" className="vp-alert vp-alert-info">
-                      <Info className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
-                      <span>{t('location.reloadNotice')}</span>
-                    </p>
-                  )}
-                </div>
-
-                {/* Active search centre */}
-                <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                  <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-ink-2">
-                    {/* Re-keyed on every new centre: the pin drops and one locator ripple spreads. */}
-                    <span key={locationKey} className="vp-pin-drop relative inline-flex flex-shrink-0" aria-hidden="true">
-                      <span className="vp-locator-ripple" />
-                      {isDevice ? (
-                        <Navigation className="h-4 w-4 text-[var(--transit-accent)]" />
-                      ) : (
-                        <MapPin className="h-4 w-4 text-[var(--transit-accent)]" />
+                  {(locateError || reloadNotice) && (
+                    <div className="mt-2 space-y-2 px-1 pb-1">
+                      {locateError && (
+                        <p role="alert" className="vp-alert vp-alert-warning">
+                          <Info className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                          <span>{t(geolocationErrorKey(locateError))}</span>
+                        </p>
                       )}
-                    </span>
-                    <span className="whitespace-nowrap">{t('search.searchingFrom')}</span>
-                    <span className="min-w-0 max-w-full truncate font-semibold text-ink">{placeLabel}</span>
-                    {isDevice && searchLocation.accuracyM !== null && searchLocation.accuracyM > 0 && (
-                      <span className="hidden text-xs text-ink-3 sm:inline">
-                        · {t('location.accuracy', { meters: i18n.number(searchLocation.accuracyM) })}
-                      </span>
-                    )}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    {isDevice && (
-                      <button type="button" onClick={() => chooseAnchor(YELAHANKA_ANCHORS[0].id)} className="vp-link text-sm">
-                        {t('search.resetLocation')}
-                      </button>
-                    )}
-                    <button type="button" onClick={goToProvider} className="vp-link text-sm">
-                      {t('search.haveSpace')} →
-                    </button>
-                  </div>
+                      {reloadNotice && (
+                        <p role="status" className="vp-alert vp-alert-info">
+                          <Info className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                          <span>{t('location.reloadNotice')}</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
 
-            {/* Filter strip (the scanning sweep along its lower edge runs only while a search is in flight) */}
-            <div className="relative border-b border-hairline bg-surface">
+            {/* Filter bar (1-click quick chips + secondary dropdown pills) */}
+            <div className="relative border-b border-slate-200/80 bg-white dark:border-hairline dark:bg-surface">
               {loading && <div className="vp-scan-bar" aria-hidden="true" />}
               <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
                 <div role="group" aria-label={t('search.filters.label')} className="flex flex-wrap items-center gap-2">
-                  <label className="sr-only" htmlFor="flt-type">
-                    {t('search.filters.type')}
-                  </label>
-                  <select id="flt-type" value={filters.category} onChange={(e) => setFilter('category', e.target.value as SearchFiltersState['category'])} className={filterSelect}>
-                    <option value="All">{t('search.filters.typeAll')}</option>
-                    <option value="Commercial">{t('search.filters.typeCommercial')}</option>
-                    <option value="Private">{t('search.filters.typePrivate')}</option>
-                    <option value="Public">{t('search.filters.typePublic')}</option>
-                  </select>
+                  <button
+                    type="button"
+                    aria-pressed={filters.vehicle === 'SEDAN'}
+                    onClick={() => setFilter('vehicle', filters.vehicle === 'SEDAN' ? 'All' : 'SEDAN')}
+                    className={filterChipClass(filters.vehicle === 'SEDAN')}
+                  >
+                    <Car className="h-3.5 w-3.5" aria-hidden="true" />
+                    Car
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={filters.vehicle === 'TWO_WHEELER'}
+                    onClick={() => setFilter('vehicle', filters.vehicle === 'TWO_WHEELER' ? 'All' : 'TWO_WHEELER')}
+                    className={filterChipClass(filters.vehicle === 'TWO_WHEELER')}
+                  >
+                    <Bike className="h-3.5 w-3.5" aria-hidden="true" />
+                    2-Wheeler
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={filters.cover === 'Covered'}
+                    onClick={() => setFilter('cover', filters.cover === 'Covered' ? 'All' : 'Covered')}
+                    className={filterChipClass(filters.cover === 'Covered')}
+                  >
+                    <Umbrella className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t('search.filters.covered')}
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={filters.vehicle === 'EV'}
+                    onClick={() => setFilter('vehicle', filters.vehicle === 'EV' ? 'All' : 'EV')}
+                    className={filterChipClass(filters.vehicle === 'EV')}
+                  >
+                    <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t('listing.evReady')}
+                  </button>
+
+                  <span className="hidden h-5 w-px bg-slate-200 dark:bg-hairline sm:inline-block" aria-hidden="true" />
 
                   <label className="sr-only" htmlFor="flt-price">
                     {t('search.filters.price')}
@@ -667,26 +688,6 @@ export function VParkApp({ initialTab = 'search', initialIntent = 'driver' }: VP
                     <option value="All">{t('search.filters.priceAll')}</option>
                     <option value="Under40">{t('search.filters.price40')}</option>
                     <option value="Under60">{t('search.filters.price60')}</option>
-                  </select>
-
-                  <label className="sr-only" htmlFor="flt-vehicle">
-                    {t('search.filters.vehicle')}
-                  </label>
-                  <select id="flt-vehicle" value={filters.vehicle} onChange={(e) => setFilter('vehicle', e.target.value as SearchFiltersState['vehicle'])} className={filterSelect}>
-                    <option value="All">{t('search.filters.vehicleAny')}</option>
-                    <option value="SEDAN">{t('vehicles.SEDAN')}</option>
-                    <option value="SUV">{t('vehicles.SUV')}</option>
-                    <option value="EV">{t('listing.evReady')}</option>
-                    <option value="TWO_WHEELER">{t('vehicles.TWO_WHEELER')}</option>
-                  </select>
-
-                  <label className="sr-only" htmlFor="flt-cover">
-                    {t('search.filters.cover')}
-                  </label>
-                  <select id="flt-cover" value={filters.cover} onChange={(e) => setFilter('cover', e.target.value as SearchFiltersState['cover'])} className={filterSelect}>
-                    <option value="All">{t('search.filters.coverAny')}</option>
-                    <option value="Covered">{t('search.filters.covered')}</option>
-                    <option value="Open">{t('search.filters.open')}</option>
                   </select>
 
                   <label className="sr-only" htmlFor="flt-radius">
@@ -700,6 +701,16 @@ export function VParkApp({ initialTab = 'search', initialIntent = 'driver' }: VP
                     ))}
                   </select>
 
+                  <label className="sr-only" htmlFor="flt-type">
+                    {t('search.filters.type')}
+                  </label>
+                  <select id="flt-type" value={filters.category} onChange={(e) => setFilter('category', e.target.value as SearchFiltersState['category'])} className={filterSelect}>
+                    <option value="All">{t('search.filters.typeAll')}</option>
+                    <option value="Commercial">{t('search.filters.typeCommercial')}</option>
+                    <option value="Private">{t('search.filters.typePrivate')}</option>
+                    <option value="Public">{t('search.filters.typePublic')}</option>
+                  </select>
+
                   {(hasActiveFilters(filters) || radiusKm !== DEFAULT_SEARCH_RADIUS_KM) && (
                     <button
                       type="button"
@@ -707,24 +718,19 @@ export function VParkApp({ initialTab = 'search', initialIntent = 'driver' }: VP
                         resetFilters();
                         setRadiusKm(DEFAULT_SEARCH_RADIUS_KM);
                       }}
-                      className="vp-btn vp-btn-ghost vp-btn-sm"
+                      className="inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-full px-3 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-ink-2 dark:hover:bg-surface-alt dark:hover:text-ink"
                     >
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                       {t('search.filters.reset')}
                     </button>
                   )}
                 </div>
-
-                <p className="flex items-center gap-1.5 text-xs text-ink-2">
-                  <Lock className="h-3.5 w-3.5 text-[var(--transit-accent)]" aria-hidden="true" />
-                  {t('search.filters.privacyNote')}
-                </p>
               </div>
             </div>
 
             {/* Results: real VPark listings from /api/search */}
             <div ref={resultsRef} className="mx-auto max-w-7xl scroll-mt-20 px-4 py-6 sm:px-6 lg:px-8">
-              <div className="mb-4 flex flex-col gap-2 border-b border-hairline pb-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
                 <h2 className="text-base font-semibold text-ink" role="status" aria-live="polite">
                   {loading
                     ? t('search.loading', { place: placeLabel })
@@ -945,30 +951,6 @@ export function VParkApp({ initialTab = 'search', initialIntent = 'driver' }: VP
         )}
       </Presence>
     </div>
-  );
-}
-
-/** An empty parking bay with a locator: drawn in once, the locator pulses twice. */
-function EmptyBayIllustration() {
-  return (
-    <svg viewBox="0 0 120 72" className="h-16 w-28" fill="none">
-      <path
-        d="M14 60 L36 14 M106 60 L84 14 M30 44 L90 44"
-        pathLength={1}
-        stroke="var(--hairline-strong)"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        className="vp-empty-bay"
-      />
-      <circle cx="60" cy="30" r="13" stroke="var(--transit-accent)" strokeWidth="1.5" className="vp-empty-pulse" />
-      <path
-        d="M60 16c-5 0-9 3.9-9 8.8 0 6.4 9 15.2 9 15.2s9-8.8 9-15.2C69 19.9 65 16 60 16Z"
-        fill="var(--accent-soft)"
-        stroke="var(--transit-accent)"
-        strokeWidth="1.8"
-      />
-      <circle cx="60" cy="25" r="3" fill="var(--transit-accent)" />
-    </svg>
   );
 }
 
